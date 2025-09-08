@@ -1,0 +1,51 @@
+
+version: "3.9"
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: ia_db
+    environment:
+      POSTGRES_DB: ia_db
+      POSTGRES_USER: ia_user
+      POSTGRES_PASSWORD: ia_pass
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ia_user -d ia_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ia_backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://ia_user:ia_pass@db:5432/ia_db
+      JWT_SECRET: supersecretjwt
+      PORT: "3000"
+    ports:
+      - "3000:3000"
+    command: [ "node", "dist/main.js" ]
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ia_frontend
+    environment:
+      VITE_API_URL: http://localhost:3000/api
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+volumes:
+  db_data:
